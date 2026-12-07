@@ -1,0 +1,116 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Earth and Mars – Listening</title>
+
+<style>
+  body {
+    font-family: Arial, sans-serif;
+    background: #ffffff;
+    margin: 0;
+    padding: 16px;
+    color: #333;
+  }
+  .player {
+    max-width: 600px;
+    margin: auto;
+  }
+  h2 {
+    margin: 0 0 6px;
+    font-size: 20px;
+  }
+  #reminder {
+    margin: 0;
+    font-size: 14px;
+    color: #555;
+  }
+  audio {
+    width: 100%;
+    margin-top: 12px;
+  }
+  #message {
+    margin: 10px 0 0;
+    font-size: 14px;
+    font-weight: bold;
+    color: #333;
+  }
+</style>
+</head>
+
+<body>
+
+<div class="player">
+  <h2>Earth and Mars – Listening</h2>
+  <p id="reminder"></p>
+
+  <audio id="audio" controls controlsList="nodownload">
+    <source src="listening2.mp3" type="audio/mpeg">
+    Your browser does not support audio.
+  </audio>
+
+  <p id="message"></p>
+</div>
+
+<script>
+const audio = document.getElementById("audio");
+const reminder = document.getElementById("reminder");
+const message = document.getElementById("message");
+
+const MAX_PLAYS = 2;
+const storageKey = "listening_exam_earth_and_mars";
+
+function readPlays() {
+  try { return Number(localStorage.getItem(storageKey)) || 0; }
+  catch (e) { return 0; }
+}
+function savePlays(n) {
+  try { localStorage.setItem(storageKey, n); }
+  catch (e) {}
+}
+
+let plays = readPlays();
+let playing = false; // true mientras una escucha contada está en curso
+
+function lock() {
+  audio.pause();
+  audio.removeAttribute("controls");
+  audio.style.display = "none";
+  message.textContent = "You have used both listening attempts.";
+}
+
+function update() {
+  const remaining = Math.max(0, MAX_PLAYS - plays);
+  reminder.textContent =
+    "You can listen to this recording only twice. Plays remaining: " + remaining;
+  if (plays >= MAX_PLAYS && !playing) lock();
+}
+
+audio.addEventListener("play", function () {
+  if (plays >= MAX_PLAYS && !playing) {
+    lock();
+    return;
+  }
+  if (!playing) {
+    playing = true;
+    plays++;
+    savePlays(plays);
+    update();
+  }
+});
+
+audio.addEventListener("ended", function () {
+  playing = false;
+  if (plays >= MAX_PLAYS) {
+    lock();
+  } else {
+    audio.currentTime = 0;
+  }
+});
+
+update();
+</script>
+
+</body>
+</html>
