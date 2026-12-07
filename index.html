@@ -59,7 +59,7 @@ const reminder = document.getElementById("reminder");
 const message = document.getElementById("message");
 
 const MAX_PLAYS = 2;
-const storageKey = "listening_exam_earth_and_mars";
+const storageKey = "listening_plays_" + location.pathname;
 
 function readPlays() {
   try { return Number(localStorage.getItem(storageKey)) || 0; }
