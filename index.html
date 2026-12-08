@@ -26,9 +26,29 @@
     font-size: 14px;
     color: #555;
   }
-  audio {
-    width: 100%;
-    margin-top: 12px;
+  .controls {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    margin-top: 14px;
+  }
+  button {
+    font-size: 15px;
+    padding: 8px 18px;
+    border: 1px solid #888;
+    background: #f2f2f2;
+    color: #333;
+    border-radius: 4px;
+    cursor: pointer;
+    min-width: 110px;
+  }
+  button:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+  }
+  progress {
+    flex: 1;
+    height: 10px;
   }
   #message {
     margin: 10px 0 0;
@@ -45,16 +65,21 @@
   <h2>Work Life Balance – Listening</h2>
   <p id="reminder"></p>
 
-  <audio id="audio" controls controlsList="nodownload">
-    <source src="listening2.mp3" type="audio/mpeg">
-    Your browser does not support audio.
-  </audio>
+  <!-- Cambia el nombre del archivo según el audio de cada listening -->
+  <audio id="audio" preload="auto" src="listening2.mp3"></audio>
+
+  <div class="controls">
+    <button id="playBtn" type="button">Play</button>
+    <progress id="bar" value="0" max="1"></progress>
+  </div>
 
   <p id="message"></p>
 </div>
 
 <script>
 const audio = document.getElementById("audio");
+const playBtn = document.getElementById("playBtn");
+const bar = document.getElementById("bar");
 const reminder = document.getElementById("reminder");
 const message = document.getElementById("message");
 
@@ -70,47 +95,92 @@ function savePlays(n) {
   catch (e) {}
 }
 
-let plays = readPlays();
-let playing = false; // true mientras una escucha contada está en curso
+// Respaldo en memoria por si el navegador bloquea localStorage
+let sessionPlays = 0;
+function getPlays() {
+  return Math.max(readPlays(), sessionPlays);
+}
+
+let active = false;   // true mientras una escucha contada está en curso
+let lastTime = 0;     // punto más avanzado alcanzado en esta escucha
+
+function render() {
+  const remaining = Math.max(0, MAX_PLAYS - getPlays());
+  reminder.textContent =
+    "You can listen to this recording only twice. Plays remaining: " + remaining;
+}
 
 function lock() {
-  audio.pause();
-  audio.removeAttribute("controls");
-  audio.style.display = "none";
+  active = false;
+  playBtn.disabled = true;
+  playBtn.textContent = "Play";
   message.textContent = "You have used both listening attempts.";
 }
 
-function update() {
-  const remaining = Math.max(0, MAX_PLAYS - plays);
-  reminder.textContent =
-    "You can listen to this recording only twice. Plays remaining: " + remaining;
-  if (plays >= MAX_PLAYS && !playing) lock();
-}
+playBtn.addEventListener("click", function () {
+  if (getPlays() >= MAX_PLAYS) { lock(); return; }
+  audio.currentTime = 0;
+  audio.play().catch(function () {
+    message.textContent = "The audio could not be played. Please try again.";
+  });
+});
 
-audio.addEventListener("play", function () {
-  if (plays >= MAX_PLAYS && !playing) {
-    lock();
-    return;
+// La escucha se cuenta cuando el audio realmente empieza a sonar
+audio.addEventListener("playing", function () {
+  if (active) return;
+  active = true;
+  lastTime = 0;
+  const n = getPlays() + 1;
+  sessionPlays = n;
+  savePlays(n);
+  playBtn.disabled = true;
+  playBtn.textContent = "Playing…";
+  message.textContent = "";
+  render();
+});
+
+audio.addEventListener("timeupdate", function () {
+  if (!active) return;
+  if (audio.currentTime > lastTime) lastTime = audio.currentTime;
+  bar.value = audio.duration ? audio.currentTime / audio.duration : 0;
+});
+
+// No se puede retroceder durante una escucha
+audio.addEventListener("seeking", function () {
+  if (active && audio.currentTime < lastTime - 0.5) {
+    audio.currentTime = lastTime;
   }
-  if (!playing) {
-    playing = true;
-    plays++;
-    savePlays(plays);
-    update();
+});
+
+// No se puede pausar durante una escucha
+audio.addEventListener("pause", function () {
+  if (active && !audio.ended) {
+    audio.play().catch(function () {});
   }
 });
 
 audio.addEventListener("ended", function () {
-  playing = false;
-  if (plays >= MAX_PLAYS) {
+  active = false;
+  if (getPlays() >= MAX_PLAYS) {
+    bar.value = 1;
     lock();
   } else {
-    audio.currentTime = 0;
+    bar.value = 0;
+    playBtn.disabled = false;
+    playBtn.textContent = "Play again";
   }
 });
 
-update();
+audio.addEventListener("error", function () {
+  playBtn.disabled = true;
+  message.textContent = "The audio file could not be loaded.";
+});
+
+render();
+if (getPlays() >= MAX_PLAYS) lock();
 </script>
 
+</body>
+</html>
 </body>
 </html>
